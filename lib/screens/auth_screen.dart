@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'register_screen.dart'; // YENİ
+import 'login_screen.dart';
+import 'register_screen.dart';
 
 class AuthScreen extends StatelessWidget {
   const AuthScreen({super.key});
@@ -8,6 +9,7 @@ class AuthScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F3EA),
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -27,9 +29,7 @@ class AuthScreen extends StatelessWidget {
                     size: const Size(170, 170),
                   ),
                 ),
-
                 const SizedBox(height: 28),
-
                 const Text(
                   'Okuma Rafım',
                   style: TextStyle(
@@ -38,9 +38,7 @@ class AuthScreen extends StatelessWidget {
                     color: Color(0xFF8B7968),
                   ),
                 ),
-
                 const SizedBox(height: 10),
-
                 const Text(
                   'Sayfaların arasında kendini bul...',
                   style: TextStyle(
@@ -50,16 +48,28 @@ class AuthScreen extends StatelessWidget {
                     letterSpacing: 0.5,
                   ),
                 ),
-
                 const SizedBox(height: 45),
-
                 ElevatedButton(
-                  onPressed: () {},
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const LoginScreen(),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 52),
+                    foregroundColor: const Color(0xFF8B7968),
+                    backgroundColor: const Color(0xFFE9CBAE),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
                   child: const Text('Giriş Yap'),
                 ),
-
                 const SizedBox(height: 16),
-
                 OutlinedButton(
                   onPressed: () {
                     Navigator.push(
@@ -68,7 +78,7 @@ class AuthScreen extends StatelessWidget {
                         builder: (context) => const RegisterScreen(),
                       ),
                     );
-                  }, // YENİ
+                  },
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(double.infinity, 52),
                     foregroundColor: const Color(0xFF8B7968),
@@ -171,7 +181,6 @@ class BookEmblemPainter extends CustomPainter {
     }
 
     path.close();
-
     canvas.drawPath(path, Paint()..color = color);
   }
 

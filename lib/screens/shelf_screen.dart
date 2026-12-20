@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/raf_service.dart';
 
@@ -13,12 +14,31 @@ class ShelfScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
+    final arkaPlan = koyuTema ? const Color(0xFF292B27) : vanilya;
+
+    final kartRengi = koyuTema
+        ? const Color(0xFF3A3D36)
+        : const Color(0xFFF2E5D8);
+
+    final yaziRengi = koyuTema ? const Color(0xFFF8F3EA) : kahve;
+
+    final vurguRengi = koyuTema ? const Color(0xFFD9E2D3) : kahve;
+
+    final acikYesil = koyuTema ? const Color(0xFF465347) : adaCayi;
+
+    final ilerlemeArkaPlan = koyuTema ? const Color(0xFF596052) : seftali;
+
     return Scaffold(
-      backgroundColor: vanilya,
+      backgroundColor: arkaPlan,
       appBar: AppBar(
-        backgroundColor: adaCayi,
-        foregroundColor: kahve,
+        backgroundColor: koyuTema ? const Color(0xFF465347) : adaCayi,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: yaziRengi,
         elevation: 0,
+        automaticallyImplyLeading: false,
+        centerTitle: true,
         title: const Text(
           'Kitaplığım',
           style: TextStyle(fontFamily: 'Georgia', fontWeight: FontWeight.bold),
@@ -28,49 +48,79 @@ class ShelfScreen extends StatelessWidget {
         animation: RafService.instance,
         builder: (context, _) {
           final kitaplar = RafService.instance.kitaplar;
-          if (kitaplar.isEmpty) return _bosRaf();
 
-          return Column(
-            children: [
-              _ozetKarti(
-                kitaplar.length,
-                RafService.instance.okunanKitapSayisi,
-              ),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  itemCount: kitaplar.length,
-                  itemBuilder: (context, index) =>
-                      _kitapKarti(context, kitaplar[index]),
-                ),
-              ),
-            ],
+          if (kitaplar.isEmpty) {
+            return _bosRaf(yaziRengi, acikYesil, koyuTema);
+          }
+
+          return FutureBuilder<SharedPreferences>(
+            future: SharedPreferences.getInstance(),
+            builder: (context, snapshot) {
+              final hedef = snapshot.data?.getInt('reading_goal_count') ?? 1;
+
+              return Column(
+                children: [
+                  _ozetKarti(
+                    kitaplar.length,
+                    RafService.instance.okunanKitapSayisi,
+                    hedef,
+                    kartRengi,
+                    yaziRengi,
+                    vurguRengi,
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      itemCount: kitaplar.length,
+                      itemBuilder: (context, index) => _kitapKarti(
+                        context,
+                        kitaplar[index],
+                        koyuTema,
+                        kartRengi,
+                        yaziRengi,
+                        vurguRengi,
+                        acikYesil,
+                        ilerlemeArkaPlan,
+                        arkaPlan,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           );
         },
       ),
     );
   }
 
-  Widget _ozetKarti(int toplam, int okunan) {
+  Widget _ozetKarti(
+    int toplam,
+    int okunan,
+    int hedef,
+    Color kartRengi,
+    Color yaziRengi,
+    Color vurguRengi,
+  ) {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: yulaf,
+        color: kartRengi,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
         children: [
-          const Icon(Icons.menu_book_rounded, color: kahve, size: 38),
+          Icon(Icons.menu_book_rounded, color: vurguRengi, size: 38),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Okuma yolculuğun',
                   style: TextStyle(
-                    color: kahve,
+                    color: yaziRengi,
                     fontFamily: 'Georgia',
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -79,7 +129,16 @@ class ShelfScreen extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '$toplam kitap • $okunan kitap tamamlandı',
-                  style: const TextStyle(color: kahve, fontSize: 13),
+                  style: TextStyle(color: yaziRengi, fontSize: 13),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'Hedefin: $hedef kitap',
+                  style: TextStyle(
+                    color: yaziRengi,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
@@ -89,7 +148,7 @@ class ShelfScreen extends StatelessWidget {
     );
   }
 
-  Widget _bosRaf() {
+  Widget _bosRaf(Color yaziRengi, Color acikYesil, bool koyuTema) {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
@@ -99,31 +158,27 @@ class ShelfScreen extends StatelessWidget {
             Container(
               width: 112,
               height: 112,
-              decoration: const BoxDecoration(
-                color: adaCayi,
+              decoration: BoxDecoration(
+                color: acikYesil,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.menu_book_rounded,
-                color: kahve,
-                size: 56,
-              ),
+              child: Icon(Icons.menu_book_rounded, color: yaziRengi, size: 56),
             ),
             const SizedBox(height: 22),
-            const Text(
+            Text(
               'Rafın henüz boş',
               style: TextStyle(
                 fontFamily: 'Georgia',
                 fontSize: 23,
                 fontWeight: FontWeight.bold,
-                color: kahve,
+                color: yaziRengi,
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Keşfet sayfasından sevdiğin kitapları rafına ekleyerek kendi okuma köşeni oluşturabilirsin.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: kahve, height: 1.5, fontSize: 14),
+              style: TextStyle(color: yaziRengi, height: 1.5, fontSize: 14),
             ),
             const SizedBox(height: 18),
             const Icon(Icons.favorite_rounded, color: Color(0xFFD7A69A)),
@@ -133,15 +188,26 @@ class ShelfScreen extends StatelessWidget {
     );
   }
 
-  Widget _kitapKarti(BuildContext context, RafKitabi rafKitabi) {
+  Widget _kitapKarti(
+    BuildContext context,
+    RafKitabi rafKitabi,
+    bool koyuTema,
+    Color kartRengi,
+    Color yaziRengi,
+    Color vurguRengi,
+    Color acikYesil,
+    Color ilerlemeArkaPlan,
+    Color arkaPlan,
+  ) {
     final kitap = rafKitabi.kitap;
     final toplam = kitap.sayfaSayisi;
+
     final ilerleme = toplam > 0
         ? (rafKitabi.okunanSayfa / toplam).clamp(0.0, 1.0)
         : 0.0;
 
     return Card(
-      color: const Color(0xFFF2E5D8),
+      color: kartRengi,
       elevation: 0.5,
       margin: const EdgeInsets.only(bottom: 13),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -159,8 +225,8 @@ class ShelfScreen extends StatelessWidget {
                       ? Container(
                           width: 76,
                           height: 108,
-                          color: adaCayi,
-                          child: const Icon(Icons.menu_book, color: kahve),
+                          color: acikYesil,
+                          child: Icon(Icons.menu_book, color: yaziRengi),
                         )
                       : Image.network(
                           kitap.kapakUrl,
@@ -170,8 +236,8 @@ class ShelfScreen extends StatelessWidget {
                           errorBuilder: (_, _, _) => Container(
                             width: 76,
                             height: 108,
-                            color: adaCayi,
-                            child: const Icon(Icons.menu_book, color: kahve),
+                            color: acikYesil,
+                            child: Icon(Icons.menu_book, color: yaziRengi),
                           ),
                         ),
                 ),
@@ -184,8 +250,8 @@ class ShelfScreen extends StatelessWidget {
                         kitap.kitapAdi,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: kahve,
+                        style: TextStyle(
+                          color: yaziRengi,
                           fontFamily: 'Georgia',
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
@@ -196,15 +262,17 @@ class ShelfScreen extends StatelessWidget {
                         kitap.yazar,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: kahve, fontSize: 13),
+                        style: TextStyle(color: yaziRengi, fontSize: 13),
                       ),
                       const SizedBox(height: 9),
                       DropdownButtonFormField<String>(
                         initialValue: rafKitabi.durum,
                         isExpanded: true,
+                        dropdownColor: kartRengi,
+                        style: TextStyle(color: yaziRengi),
                         decoration: InputDecoration(
                           filled: true,
-                          fillColor: vanilya,
+                          fillColor: arkaPlan,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 10,
                             vertical: 4,
@@ -247,24 +315,27 @@ class ShelfScreen extends StatelessWidget {
                       ),
                     );
                   },
-                  icon: const Icon(Icons.delete_outline, color: kahve),
+                  icon: Icon(Icons.delete_outline, color: vurguRengi),
                 ),
               ],
             ),
             const SizedBox(height: 14),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Okunan sayfalar',
-                    style: TextStyle(color: kahve, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: yaziRengi,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 Text(
                   toplam > 0
                       ? '${rafKitabi.okunanSayfa} / $toplam'
                       : '${rafKitabi.okunanSayfa} sayfa',
-                  style: const TextStyle(color: kahve, fontSize: 12),
+                  style: TextStyle(color: yaziRengi, fontSize: 12),
                 ),
               ],
             ),
@@ -274,8 +345,8 @@ class ShelfScreen extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: ilerleme,
                 minHeight: 8,
-                backgroundColor: seftali,
-                valueColor: const AlwaysStoppedAnimation(kahve),
+                backgroundColor: ilerlemeArkaPlan,
+                valueColor: AlwaysStoppedAnimation(vurguRengi),
               ),
             ),
             const SizedBox(height: 8),
@@ -283,13 +354,19 @@ class ShelfScreen extends StatelessWidget {
               key: ValueKey('${kitap.id}-${rafKitabi.okunanSayfa}'),
               initialValue: rafKitabi.okunanSayfa.toString(),
               keyboardType: TextInputType.number,
+              style: TextStyle(color: yaziRengi),
               decoration: InputDecoration(
                 labelText: 'Okuduğun sayfa',
+                labelStyle: TextStyle(color: yaziRengi),
                 isDense: true,
                 filled: true,
-                fillColor: vanilya,
+                fillColor: arkaPlan,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: vurguRengi, width: 2),
                 ),
               ),
               onChanged: (value) {

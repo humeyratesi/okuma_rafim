@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/kitap.dart';
+import '../services/auth_service.dart';
 import '../services/kitap_service.dart';
+import '../services/raf_service.dart';
 import 'kitap_detay_screen.dart';
 
 class DiscoverScreen extends StatefulWidget {
-  const DiscoverScreen({super.key});
+  final VoidCallback? onProfileTap;
+
+  const DiscoverScreen({super.key, this.onProfileTap});
 
   @override
   State<DiscoverScreen> createState() => _DiscoverScreenState();
@@ -18,6 +23,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   static const Color kahve = Color(0xFF765F4D);
   static const Color kahveAcik = Color(0xFF8B7968);
   static const Color pembe = Color(0xFFF2D8CB);
+
+  static const Color koyuArkaPlan = Color(0xFF292B27);
+  static const Color koyuKart = Color(0xFF3A3D36);
+  static const Color koyuYesil = Color(0xFF465347);
+  static const Color acikYazi = Color(0xFFF8F3EA);
+  static const Color koyuIkincilYazi = Color(0xFFD0D0C8);
 
   final KitapService _kitapService = KitapService();
   final TextEditingController _aramaController = TextEditingController();
@@ -39,10 +50,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   List<Kitap> kitaplar = [];
   bool yukleniyor = true;
   String? hataMesaji;
+  int okumaHedefi = 1;
+  bool dortPlusHedefi = false;
 
   @override
   void initState() {
     super.initState();
+    okumaHedefiniYukle();
     kitaplariYukle();
   }
 
@@ -50,6 +64,24 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void dispose() {
     _aramaController.dispose();
     super.dispose();
+  }
+
+  Future<void> okumaHedefiniYukle() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final kayitliHedef =
+        AuthService.instance.currentUser?.readingGoalCount ??
+        prefs.getInt('reading_goal_count') ??
+        1;
+
+    final dortPlusSecildi = prefs.getString('reading_goal') == 'Ayda 4+ kitap';
+
+    if (!mounted) return;
+
+    setState(() {
+      okumaHedefi = kayitliHedef;
+      dortPlusHedefi = dortPlusSecildi;
+    });
   }
 
   Future<void> kitaplariYukle() async {
@@ -62,7 +94,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       final gelenKitaplar = await _kitapService.kitaplariGetir();
       if (!mounted) return;
       setState(() => kitaplar = gelenKitaplar);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Kitap yükleme hatası: $e');
+
       if (!mounted) return;
       setState(() {
         hataMesaji = 'Kitaplar yüklenemedi. İnternet bağlantını kontrol edip tekrar deneyebilirsin.';
@@ -93,11 +127,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
+    final arkaPlanRengi = koyuTema ? koyuArkaPlan : vanilya;
     final gorunenKitaplar = filtrelenmisKitaplar;
     final oneCikan = gorunenKitaplar.isNotEmpty ? gorunenKitaplar.first : null;
 
     return Scaffold(
-      backgroundColor: vanilya,
+      backgroundColor: arkaPlanRengi,
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -147,13 +184,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                             ),
                           ),
                         ),
-                        Text(
-                          '${gorunenKitaplar.length} kitap',
-                          style: const TextStyle(
-                            color: kahveAcik,
-                            fontSize: 13,
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -176,6 +206,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _ustBaslik() {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
+    final baslikRengi = koyuTema ? acikYazi : kahve;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
       child: Row(
@@ -183,33 +217,21 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           Container(
             width: 48,
             height: 48,
-            decoration: const BoxDecoration(
-              color: adaCayi,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: adaCayi, shape: BoxShape.circle),
             child: CustomPaint(painter: _BookEmblemPainter()),
           ),
           const SizedBox(width: 9),
-          const Expanded(
+          Expanded(
             child: Text(
               'Okuma Rafım',
               style: TextStyle(
                 fontFamily: 'Georgia',
                 fontStyle: FontStyle.italic,
                 fontSize: 25,
-                color: kahve,
+                color: baslikRengi,
                 fontWeight: FontWeight.w600,
               ),
             ),
-          ),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_none_rounded, color: kahve),
-          ),
-          CircleAvatar(
-            radius: 21,
-            backgroundColor: adaCayi,
-            child: const Icon(Icons.person_outline_rounded, color: kahve),
           ),
         ],
       ),
@@ -217,20 +239,24 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _karsilamaKarti() {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 14),
       padding: const EdgeInsets.fromLTRB(20, 22, 16, 20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(30),
-        gradient: const LinearGradient(
-          colors: [Color(0xFFF6EBDD), Color(0xFFE8E2D0)],
+        gradient: LinearGradient(
+          colors: koyuTema
+              ? const [Color(0xFF465347), Color(0xFF3A3D36)]
+              : const [Color(0xFFF6EBDD), Color(0xFFE8E2D0)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
       ),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             flex: 3,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,29 +268,37 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     fontSize: 25,
                     fontStyle: FontStyle.italic,
                     fontWeight: FontWeight.bold,
-                    color: kahve,
+                    color: koyuTema ? acikYazi : kahve,
                   ),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Text(
                   'Bugün hangi hikâyeye dalıyoruz?',
                   style: TextStyle(
                     fontFamily: 'Georgia',
                     fontSize: 16,
-                    color: kahveAcik,
+                    color: koyuTema ? koyuIkincilYazi : kahveAcik,
                   ),
                 ),
               ],
             ),
           ),
-          const Expanded(
+          Expanded(
             flex: 2,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.coffee_rounded, size: 48, color: kahveAcik),
-                SizedBox(width: 8),
-                Icon(Icons.favorite_border_rounded, size: 34, color: kahveAcik),
+                Icon(
+                  Icons.coffee_rounded,
+                  size: 48,
+                  color: koyuTema ? acikYazi : kahveAcik,
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.favorite_border_rounded,
+                  size: 34,
+                  color: koyuTema ? acikYazi : kahveAcik,
+                ),
               ],
             ),
           ),
@@ -274,78 +308,104 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _hedefKarti() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-      decoration: BoxDecoration(
-        color: pembe,
-        borderRadius: BorderRadius.circular(25),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.track_changes_rounded,
-            size: 48,
-            color: Color(0xFFD18F79),
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
+    return AnimatedBuilder(
+      animation: RafService.instance,
+      builder: (context, _) {
+        final tamamlanan = RafService.instance.buAyOkunanKitapSayisi;
+        final ilerleme = okumaHedefi > 0
+            ? (tamamlanan / okumaHedefi).clamp(0.0, 1.0)
+            : 0.0;
+
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+          decoration: BoxDecoration(
+            color: koyuTema ? koyuKart : pembe,
+            borderRadius: BorderRadius.circular(25),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Bu Ayki Okuma Hedefin',
-                  style: TextStyle(
-                    fontFamily: 'Georgia',
-                    fontSize: 17,
-                    color: kahve,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                const Text.rich(
-                  TextSpan(
-                    children: [
+          child: Row(
+            children: [
+              Icon(
+                Icons.track_changes_rounded,
+                size: 48,
+                color: koyuTema ? adaCayi : const Color(0xFFD18F79),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bu Ayki Okuma Hedefin',
+                      style: TextStyle(
+                        fontFamily: 'Georgia',
+                        fontSize: 17,
+                        color: koyuTema ? acikYazi : kahve,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text.rich(
                       TextSpan(
-                        text: '0',
-                        style: TextStyle(
-                          fontSize: 31,
-                          fontWeight: FontWeight.bold,
+                        children: [
+                          TextSpan(
+                            text: '$tamamlanan',
+                            style: const TextStyle(
+                              fontSize: 31,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          TextSpan(
+                            text:
+                                ' / ${okumaHedefi == 4 ? '4+' : okumaHedefi} kitap',
+                            style: const TextStyle(fontSize: 18),
+                          ),
+                        ],
+                      ),
+                      style: TextStyle(color: koyuTema ? acikYazi : kahve),
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: LinearProgressIndicator(
+                        value: ilerleme,
+                        minHeight: 9,
+                        backgroundColor: koyuTema
+                            ? const Color(0xFF596052)
+                            : const Color(0xFFD4B9A8),
+                        valueColor: AlwaysStoppedAnimation(
+                          koyuTema ? adaCayi : kahveAcik,
                         ),
                       ),
-                      TextSpan(
-                        text: ' / 3 kitap',
-                        style: TextStyle(fontSize: 18),
-                      ),
-                    ],
-                  ),
-                  style: TextStyle(color: kahve),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: const LinearProgressIndicator(
-                    value: 0,
-                    minHeight: 9,
-                    backgroundColor: Color(0xFFD4B9A8),
-                    valueColor: AlwaysStoppedAnimation(kahveAcik),
-                  ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.bookmark_rounded,
+                size: 35,
+                color: koyuTema ? adaCayi : const Color(0xFFD18F79),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          const Icon(
-            Icons.bookmark_rounded,
-            size: 35,
-            color: Color(0xFFD18F79),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
   Widget _aramaVeFiltre() {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
+    final alanRengi = koyuTema ? koyuKart : const Color(0xFFFFF9F1);
+    final yaziRengi = koyuTema ? acikYazi : kahve;
+    final ipucuRengi = koyuTema ? koyuIkincilYazi : kahveAcik;
+    final kenarlikRengi = koyuTema
+        ? const Color(0xFF687263)
+        : const Color(0xFFD5C5B4);
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
       child: Row(
@@ -354,11 +414,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             child: TextField(
               controller: _aramaController,
               onChanged: (value) => setState(() => aramaMetni = value),
-              style: const TextStyle(color: kahve),
+              style: TextStyle(color: yaziRengi),
               decoration: InputDecoration(
                 hintText: 'Kitap veya yazar ara...',
-                hintStyle: const TextStyle(color: kahveAcik),
-                prefixIcon: const Icon(Icons.search_rounded, color: kahve),
+                hintStyle: TextStyle(color: ipucuRengi),
+                prefixIcon: Icon(Icons.search_rounded, color: yaziRengi),
                 suffixIcon: aramaMetni.isEmpty
                     ? null
                     : IconButton(
@@ -366,22 +426,25 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           _aramaController.clear();
                           setState(() => aramaMetni = '');
                         },
-                        icon: const Icon(Icons.close, color: kahveAcik),
+                        icon: Icon(Icons.close, color: ipucuRengi),
                       ),
                 filled: true,
-                fillColor: const Color(0xFFFFF9F1),
+                fillColor: alanRengi,
                 contentPadding: const EdgeInsets.symmetric(vertical: 15),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(28),
-                  borderSide: const BorderSide(color: Color(0xFFD5C5B4)),
+                  borderSide: BorderSide(color: kenarlikRengi),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(28),
-                  borderSide: const BorderSide(color: Color(0xFFD5C5B4)),
+                  borderSide: BorderSide(color: kenarlikRengi),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(28),
-                  borderSide: const BorderSide(color: kahveAcik, width: 1.5),
+                  borderSide: BorderSide(
+                    color: koyuTema ? adaCayi : kahveAcik,
+                    width: 1.5,
+                  ),
                 ),
               ),
             ),
@@ -389,7 +452,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           const SizedBox(width: 10),
           Container(
             decoration: BoxDecoration(
-              color: seftali,
+              color: koyuTema ? koyuYesil : seftali,
               borderRadius: BorderRadius.circular(22),
             ),
             child: IconButton(
@@ -401,7 +464,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   seciliTur = 'Tümü';
                 });
               },
-              icon: const Icon(Icons.tune_rounded, color: kahve),
+              icon: Icon(
+                Icons.tune_rounded,
+                color: koyuTema ? acikYazi : kahve,
+              ),
             ),
           ),
         ],
@@ -410,6 +476,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _turSecimi() {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
     return SizedBox(
       height: 48,
       child: ListView.separated(
@@ -420,16 +488,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         itemBuilder: (context, index) {
           final tur = turler[index];
           final secili = seciliTur == tur;
+
           return ChoiceChip(
             label: Text(tur),
             selected: secili,
             onSelected: (_) => setState(() => seciliTur = tur),
-            selectedColor: adaCayi,
-            checkmarkColor: kahve,
-            backgroundColor: const Color(0xFFF4E6D7),
+            selectedColor: koyuTema ? koyuYesil : adaCayi,
+            checkmarkColor: koyuTema ? acikYazi : kahve,
+            backgroundColor: koyuTema ? koyuKart : const Color(0xFFF4E6D7),
             side: BorderSide.none,
             labelStyle: TextStyle(
-              color: kahve,
+              color: koyuTema ? acikYazi : kahve,
               fontWeight: secili ? FontWeight.bold : FontWeight.normal,
             ),
             shape: RoundedRectangleBorder(
@@ -442,12 +511,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _haftaninSecimi(Kitap kitap) {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 20, 16, 4),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFF2DCCB), Color(0xFFF5E5D8)],
+        gradient: LinearGradient(
+          colors: koyuTema
+              ? const [Color(0xFF465347), Color(0xFF3A3D36)]
+              : const [Color(0xFFF2DCCB), Color(0xFFF5E5D8)],
         ),
         borderRadius: BorderRadius.circular(25),
       ),
@@ -465,12 +538,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: seftali,
+                    color: koyuTema ? koyuKart : seftali,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
+                  child: Text(
                     '♕ Haftanın Seçkisi',
-                    style: TextStyle(color: kahve, fontSize: 12),
+                    style: TextStyle(
+                      color: koyuTema ? acikYazi : kahve,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -478,11 +554,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   kitap.kitapAdi,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Georgia',
                     fontSize: 19,
                     fontWeight: FontWeight.bold,
-                    color: kahve,
+                    color: koyuTema ? acikYazi : kahve,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -490,12 +566,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   kitap.yazar,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: kahveAcik),
+                  style: TextStyle(
+                    color: koyuTema ? koyuIkincilYazi : kahveAcik,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   kitap.tur,
-                  style: const TextStyle(color: kahveAcik, fontSize: 12),
+                  style: TextStyle(
+                    color: koyuTema ? koyuIkincilYazi : kahveAcik,
+                    fontSize: 12,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Align(
@@ -503,8 +584,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   child: FilledButton.tonal(
                     onPressed: () => kitapDetayiniAc(kitap),
                     style: FilledButton.styleFrom(
-                      backgroundColor: adaCayi,
-                      foregroundColor: kahve,
+                      backgroundColor: koyuTema ? koyuKart : adaCayi,
+                      foregroundColor: koyuTema ? acikYazi : kahve,
                       visualDensity: VisualDensity.compact,
                     ),
                     child: const Text('Detayı Gör  →'),
@@ -519,7 +600,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _onerilenler(List<Kitap> liste) {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
     final oneriler = liste.take(10).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -529,20 +612,23 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             children: [
               const Icon(Icons.auto_awesome_rounded, color: Color(0xFFD6A46F)),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Senin İçin Seçtiklerimiz',
                   style: TextStyle(
                     fontFamily: 'Georgia',
                     fontSize: 19,
                     fontWeight: FontWeight.bold,
-                    color: kahve,
+                    color: koyuTema ? acikYazi : kahve,
                   ),
                 ),
               ),
               TextButton(
                 onPressed: () => setState(() => seciliTur = 'Tümü'),
-                child: const Text('', style: TextStyle(color: kahve)),
+                child: Text(
+                  '',
+                  style: TextStyle(color: koyuTema ? acikYazi : kahve),
+                ),
               ),
             ],
           ),
@@ -556,6 +642,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final kitap = oneriler[index];
+
               return GestureDetector(
                 onTap: () => kitapDetayiniAc(kitap),
                 child: SizedBox(
@@ -574,9 +661,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         kitap.kitapAdi,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: kahve,
+                          color: koyuTema ? acikYazi : kahve,
                           fontSize: 12,
                         ),
                       ),
@@ -584,7 +671,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         kitap.yazar,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: kahveAcik, fontSize: 10),
+                        style: TextStyle(
+                          color: koyuTema ? koyuIkincilYazi : kahveAcik,
+                          fontSize: 10,
+                        ),
                       ),
                     ],
                   ),
@@ -598,8 +688,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _kitapSatiri(Kitap kitap) {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
     return Card(
-      color: const Color(0xFFF2E5D8),
+      color: koyuTema ? koyuKart : const Color(0xFFF2E5D8),
       elevation: 0.5,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -623,11 +715,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       kitap.kitapAdi,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Georgia',
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: kahve,
+                        color: koyuTema ? acikYazi : kahve,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -635,7 +727,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       kitap.yazar,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kahveAcik, fontSize: 13),
+                      style: TextStyle(
+                        color: koyuTema ? koyuIkincilYazi : kahveAcik,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -649,7 +744,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: kahveAcik),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: koyuTema ? koyuIkincilYazi : kahveAcik,
+              ),
             ],
           ),
         ),
@@ -658,13 +756,18 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _etiket(String yazi) {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: adaCayi,
+        color: koyuTema ? koyuYesil : adaCayi,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Text(yazi, style: const TextStyle(fontSize: 10, color: kahve)),
+      child: Text(
+        yazi,
+        style: TextStyle(fontSize: 10, color: koyuTema ? acikYazi : kahve),
+      ),
     );
   }
 
@@ -692,25 +795,31 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _hataAlani() {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.wifi_off_rounded, size: 48, color: kahveAcik),
+            Icon(
+              Icons.wifi_off_rounded,
+              size: 48,
+              color: koyuTema ? koyuIkincilYazi : kahveAcik,
+            ),
             const SizedBox(height: 12),
             Text(
               hataMesaji!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: kahve),
+              style: TextStyle(color: koyuTema ? acikYazi : kahve),
             ),
             const SizedBox(height: 14),
             FilledButton(
               onPressed: kitaplariYukle,
               style: FilledButton.styleFrom(
-                backgroundColor: adaCayi,
-                foregroundColor: kahve,
+                backgroundColor: koyuTema ? koyuYesil : adaCayi,
+                foregroundColor: koyuTema ? acikYazi : kahve,
               ),
               child: const Text('Tekrar Dene'),
             ),
@@ -721,18 +830,24 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _bosSonuc() {
+    final koyuTema = Theme.of(context).brightness == Brightness.dark;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.menu_book_outlined, size: 48, color: kahveAcik),
+            Icon(
+              Icons.menu_book_outlined,
+              size: 48,
+              color: koyuTema ? koyuIkincilYazi : kahveAcik,
+            ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Bu aramaya uygun kitap bulamadık.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: kahve),
+              style: TextStyle(color: koyuTema ? acikYazi : kahve),
             ),
             TextButton(
               onPressed: () {
@@ -742,7 +857,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   seciliTur = 'Tümü';
                 });
               },
-              child: const Text('Filtreleri temizle'),
+              child: Text(
+                'Filtreleri temizle',
+                style: TextStyle(color: koyuTema ? adaCayi : kahve),
+              ),
             ),
           ],
         ),

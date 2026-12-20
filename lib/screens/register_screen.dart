@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/auth_service.dart';
 import 'home_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -36,13 +38,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _register() {
-    // Önce form alanlarını kontrol ediyoruz.
+  // Kullanıcı bilgilerini AuthService üzerinden kaydetme işlemi
+  Future<void> _register() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    // Kullanım koşulları kabul edilmeden kayıt tamamlanamaz.
     if (!_acceptedTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -52,12 +53,58 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    // Form geçerli olduğunda ana sayfaya geçiyoruz.
-    // Not: Bu aşamada bilgiler henüz kalıcı olarak kaydedilmiyor.
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const HomeScreen()),
-    );
+    int hedefSayisi;
+
+    switch (_readingGoal) {
+      case 'Ayda 1 kitap':
+        hedefSayisi = 1;
+        break;
+      case 'Ayda 2 kitap':
+        hedefSayisi = 2;
+        break;
+      case 'Ayda 4+ kitap':
+        hedefSayisi = 4;
+        break;
+      default:
+        hedefSayisi = 1;
+    }
+
+    try {
+      // Yeni hesabı oluştur ve kullanıcının oturumunu aç.
+      final user = await AuthService.instance.kayitOl(
+        name: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+        readingGoal: _readingGoal!,
+        readingGoalCount: hedefSayisi,
+      );
+
+      // Mevcut ekranlar kullanıcı bilgilerini bu anahtarlardan
+      // okuduğu için geçiş sürecinde bunları da güncel tutuyoruz.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('user_name', user.name);
+      await prefs.setString('user_email', user.email);
+      await prefs.setString('reading_goal', user.readingGoal);
+      await prefs.setInt('reading_goal_count', user.readingGoalCount);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Hesabın başarıyla oluşturuldu! 🌷')),
+      );
+
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      final hataMesaji = e.toString().replaceFirst('Exception: ', '');
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(hataMesaji)));
+    }
   }
 
   InputDecoration _inputDecoration(String label, IconData icon) {
@@ -76,7 +123,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: sage, width: 2),
+
+        borderSide: const BorderSide(color: Color(0xFF8B7968), width: 2),
       ),
     );
   }
@@ -85,14 +133,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: vanilla,
-      appBar: AppBar(
-        backgroundColor: vanilla,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: coffee),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
+
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
@@ -101,6 +142,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    icon: Icon(Icons.arrow_back, color: coffee),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
                 // Karşılama ekranındaki kitap amblemi
                 Center(
                   child: Container(
@@ -168,6 +216,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       // Ad Soyad
                       TextFormField(
                         controller: _nameController,
+
+                        style: const TextStyle(color: Color(0xFF765F4D)),
+                        cursorColor: const Color(0xFF8B7968),
+
                         decoration: _inputDecoration(
                           'Ad Soyad',
                           Icons.person_outline,
@@ -185,6 +237,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       // E-posta
                       TextFormField(
                         controller: _emailController,
+                        style: const TextStyle(color: Color(0xFF765F4D)),
+                        cursorColor: const Color(0xFF8B7968),
                         keyboardType: TextInputType.emailAddress,
                         decoration: _inputDecoration(
                           'E-posta',
@@ -207,6 +261,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       // Şifre
                       TextFormField(
                         controller: _passwordController,
+                        style: const TextStyle(color: Color(0xFF765F4D)),
+                        cursorColor: const Color(0xFF8B7968),
                         obscureText: _obscurePassword,
                         decoration:
                             _inputDecoration(
